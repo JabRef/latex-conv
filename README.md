@@ -71,6 +71,10 @@ This library replaces JabRef's dependency on the Scala library [latex2unicode](h
 
 Known divergences from the historical JabRef formatters, all intentional: unmappable characters are kept instead of dropped, command emissions carry a single brace group (`{\aa}`, not `{{\aa}}`), Unicode script runs merge into one `\textsuperscript{...}`, and `\Delta` decodes to Δ (U+0394) rather than ∆ (U+2206).
 
+## Related projects
+
+[docs/comparison.md](docs/comparison.md) compares latex-conv with BibTeXKit's `LaTeXConverter.swift` and with Plurimath.
+
 ## License
 
 MIT — see [LICENSE](LICENSE). The bundled conversion table derives from third-party sources (Biber, Artistic-2.0; latex2unicode, Apache-2.0; JabRef, MIT) — see [NOTICE](NOTICE).
