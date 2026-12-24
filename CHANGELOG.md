@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Unicode to LaTeX conversion now encodes every precomposed accented letter, not only those listed in the conversion table: `ạ` becomes `{\d{a}}` and `ḹ` becomes `{\={\d{l}}}`.
+- Adjacent math characters are encoded into one math span (`ΣΔ` becomes `$\Sigma\Delta$`) instead of `$\Sigma$$\Delta$`, which did not convert back.
+- `\mathbf`, `\mathit` and `\mathtt` inside math mode are converted to the styled Unicode letters, so `𝐀` and `𝑡` survive a roundtrip.
+
 ## [0.1.0] - 2026-07-14
 
 ### Added

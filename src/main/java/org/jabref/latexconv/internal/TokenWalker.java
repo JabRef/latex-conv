@@ -156,7 +156,8 @@ public abstract class TokenWalker {
                 yield index + 1;
             }
             case MATH_CHARACTER -> {
-                appendPlain(out, ((MathCharacterToken) token).getMathCharacter().getChars());
+                // Styled like text, so $\mathbf{A}$ decodes to 𝐀 the way \textbf{A} does
+                appendText(out, ((MathCharacterToken) token).getMathCharacter().getChars(), token.getComputedStyle());
                 yield index + 1;
             }
             default -> {
