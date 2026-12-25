@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Preserve small caps in HTML, including accented text and nested groups.
+
 ### Fixed
 
 - Unicode to LaTeX conversion now encodes every precomposed accented letter, not only those listed in the conversion table: `ạ` becomes `{\d{a}}` and `ḹ` becomes `{\={\d{l}}}`.
@@ -14,10 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `\mathbf`, `\mathit` and `\mathtt` inside math mode are converted to the styled Unicode letters, so `𝐀` and `𝑡` survive a roundtrip.
 - Preserve unknown commands without duplicating arguments or whitespace, and consume their arguments when the drop policy is selected.
 - Escape unparseable input returned by HTML conversion while preserving Unicode fallback and successful math passthrough behavior.
-
-### Added
-
-- Preserve small caps in HTML, including accented text and nested groups.
 
 ## [0.1.0] - 2026-07-14
 
