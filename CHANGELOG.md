@@ -10,9 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Preserve small caps in HTML, including accented text and nested groups.
+- Add `UNWRAP_OR_NAME` for display-oriented handling of unknown commands and support textual TeX, LaTeX, and BibTeX logos.
 
 ### Fixed
 
+- Preserve HTML formatting around converted symbols, accents, and fallback text while respecting roman resets and math boundaries.
 - Preserve unknown commands without duplicating arguments or whitespace, and consume their arguments when the drop policy is selected.
 - Escape unparseable input returned by HTML conversion while preserving Unicode fallback and successful math passthrough behavior.
 

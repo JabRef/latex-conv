@@ -26,7 +26,10 @@ public final class SnuggleSupport {
             "textsubscript", 1,
             "enquote", 1,
             "mkbibquote", 1,
-            "mkbibemph", 1);
+            "mkbibemph", 1,
+            "TeX", 0,
+            "LaTeX", 0,
+            "BibTeX", 0);
 
     private static final SnuggleEngine ENGINE = buildEngine();
 

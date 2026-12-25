@@ -35,6 +35,10 @@ LatexConv.toUnicode("BPEL\\textsuperscript{light}", options);  // "BPEL\\textsup
 
 For HTML output, `MathMode.PASSTHROUGH` deliberately leaves successfully parsed math spans unescaped for a downstream math renderer. If conversion fails, the entire original input is returned as escaped plain text, including math spans.
 
+For display-oriented fallback, `UnknownCommandPolicy.UNWRAP_OR_NAME` converts unknown commands with brace arguments to their argument text, including arguments separated by whitespace. Bare unknown commands render their name without the backslash; empty arguments render empty. The default remains `KEEP_COMMAND`.
+
+Textual logos (`\TeX`, `\LaTeX`, and `\BibTeX`) render as readable text, and HTML formatting scopes include logos, accents, and fallback names. Explicit roman resets and math spans do not inherit surrounding italic or bold text formatting.
+
 ### Rendering in html-to-node
 
 The HTML output is a fragment that [html-to-node](https://github.com/JabRef/html-to-node) renders directly — `<sub>`/`<sup>` get proper baseline shifts, no changes needed there:

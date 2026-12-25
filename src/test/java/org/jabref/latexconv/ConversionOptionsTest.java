@@ -123,7 +123,7 @@ class ConversionOptionsTest {
         ConversionOptions options = ConversionOptions.defaults().withUnknownCommandPolicy(policy);
         String base = switch (policy) {
             case KEEP_COMMAND -> "\\aaaa{b}";
-            case UNWRAP -> "b";
+            case UNWRAP, UNWRAP_OR_NAME -> "b";
             case DROP -> "";
         };
         assertEquals("x" + base + "² y", LatexConv.toUnicode("$x\\aaaa{b}^2 y$", options));
@@ -136,7 +136,7 @@ class ConversionOptionsTest {
         ConversionOptions options = ConversionOptions.defaults().withUnknownCommandPolicy(policy).withConvertScripts(false);
         String base = switch (policy) {
             case KEEP_COMMAND -> "\\aaaa{b}";
-            case UNWRAP -> "{b}";
+            case UNWRAP, UNWRAP_OR_NAME -> "{b}";
             case DROP -> "";
         };
         assertEquals("x" + base + "^2 y", LatexConv.toUnicode("$x\\aaaa{b}^2 y$", options));

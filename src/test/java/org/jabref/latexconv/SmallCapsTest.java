@@ -70,7 +70,7 @@ class SmallCapsTest {
     @Test
     void accentKeepsItsCombiningMarkWhenSmallCapsOperandIsDropped() {
         ConversionOptions options = ConversionOptions.defaults().withUnknownCommandPolicy(ConversionOptions.UnknownCommandPolicy.DROP);
-        assertEquals("<span style=\"font-variant: small-caps\"></span>\u0301", LatexConv.toHtml("\\'{\\textsc{\\unknown{x}}}", options));
+        assertEquals("\u0301", LatexConv.toHtml("\\'{\\textsc{\\unknown{x}}}", options));
     }
 
     @ParameterizedTest

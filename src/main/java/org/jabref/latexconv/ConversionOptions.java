@@ -29,7 +29,11 @@ public record ConversionOptions(
         /// Drop the command but keep its argument content (`\aaaa{bbbb}` → `bbbb`)
         UNWRAP,
         /// Drop the command including its arguments
-        DROP
+        DROP,
+        /// Render converted brace arguments (even when empty), or the bare command's name
+        /// without its backslash when no brace arguments are present. Whitespace before the
+        /// first brace argument is ignored.
+        UNWRAP_OR_NAME
     }
 
     /// `convertScripts = true`, [MathMode#UNICODE], [UnknownCommandPolicy#KEEP_COMMAND].

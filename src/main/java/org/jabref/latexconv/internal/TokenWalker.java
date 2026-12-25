@@ -81,6 +81,21 @@ public abstract class TokenWalker {
         out.append(renderedContent);
     }
 
+    /// A parser style scope, including converted commands as well as source text.
+    protected String walkStyled(List<FlowToken> tokens, ComputedStyle style) {
+        String renderedContent = walk(tokens);
+        if (style.getFontFamily() == ComputedStyle.FontFamily.SC) {
+            StringBuilder out = new StringBuilder();
+            appendSmallCaps(out, renderedContent);
+            return out.toString();
+        }
+        return renderedContent;
+    }
+
+    protected String walkMath(List<FlowToken> tokens) {
+        return walk(tokens);
+    }
+
     /// A math span emitted verbatim under [ConversionOptions.MathMode#PASSTHROUGH], delimiters
     /// included.
     protected abstract void appendMathPassthrough(StringBuilder out, String source);
@@ -144,7 +159,7 @@ public abstract class TokenWalker {
 
     /// Emits the token at `index` (possibly consuming look-ahead siblings, e.g. an accent's
     /// operand) and returns the index of the next unconsumed token.
-    private int emitToken(List<FlowToken> tokens, int index, StringBuilder out) {
+    protected int emitToken(List<FlowToken> tokens, int index, StringBuilder out) {
         FlowToken token = tokens.get(index);
         if (isConsumed(token.getSlice())) {
             return index + 1;
@@ -258,6 +273,7 @@ public abstract class TokenWalker {
                 appendScript(out, walkArgument(command, 1), false);
                 appendScript(out, walkArgument(command, 2), true);
             }
+            case "TeX", "LaTeX", "BibTeX" -> appendText(out, name, command.getComputedStyle());
             case "text", "operatorname" -> out.append(walkArgument(command, 0));
             case "textsuperscript", "textsubscript" -> {
                 if (scriptsAsSource()) {
@@ -320,6 +336,15 @@ public abstract class TokenWalker {
         switch (options.unknownCommandPolicy()) {
             case KEEP_COMMAND -> appendPlain(out, slice);
             case UNWRAP -> out.append(walkArgument(command, 0));
+            case UNWRAP_OR_NAME -> {
+                if (command.getArguments() == null || command.getArguments().length == 0) {
+                    appendText(out, name, command.getComputedStyle());
+                } else {
+                    for (int argument = 0; argument < command.getArguments().length; argument++) {
+                        out.append(walkArgument(command, argument));
+                    }
+                }
+            }
             case DROP -> {
             }
         }
@@ -328,14 +353,17 @@ public abstract class TokenWalker {
 
     private void emitEnvironment(EnvironmentToken environment, StringBuilder out) {
         String name = environment.getEnvironment().getTeXName();
-        if (("math".equals(name) || "displaymath".equals(name))
-                && options.mathMode() == ConversionOptions.MathMode.PASSTHROUGH) {
-            appendMathPassthrough(out, environment.getSlice().extract().toString());
+        if ("math".equals(name) || "displaymath".equals(name)) {
+            if (options.mathMode() == ConversionOptions.MathMode.PASSTHROUGH) {
+                appendMathPassthrough(out, environment.getSlice().extract().toString());
+            } else {
+                out.append(walkMath(environment.getContent().getContents()));
+            }
             return;
         }
         ComputedStyle style = environment.getComputedStyle();
-        if ("<style>".equals(name) && style != null && style.getFontFamily() == ComputedStyle.FontFamily.SC) {
-            appendSmallCaps(out, walk(environment.getContent().getContents()));
+        if ("<style>".equals(name) && style != null) {
+            out.append(walkStyled(environment.getContent().getContents(), style));
             return;
         }
         if ("<mfenced>".equals(name)) {
@@ -434,6 +462,21 @@ public abstract class TokenWalker {
                 return index + 1;
             }
             case UNWRAP -> {
+                return index + 1;
+            }
+            case UNWRAP_OR_NAME -> {
+                int argumentStart = slice.getEndIndex();
+                while (argumentStart < document.length() && Character.isWhitespace(document.charAt(argumentStart))) {
+                    argumentStart++;
+                }
+                if (argumentStart < document.length() && document.charAt(argumentStart) == '{'
+                        && findBalancedClose(document, argumentStart) >= 0) {
+                    if (argumentStart > slice.getEndIndex()) {
+                        consumeSource(document.freezeSlice(slice.getEndIndex(), argumentStart), argumentStart);
+                    }
+                } else if (end == slice.getEndIndex()) {
+                    appendText(out, slice.extract().toString().substring(1), error.getComputedStyle());
+                }
                 return index + 1;
             }
             case DROP -> {
