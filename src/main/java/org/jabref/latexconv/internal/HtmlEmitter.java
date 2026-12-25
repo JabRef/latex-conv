@@ -1,5 +1,9 @@
 package org.jabref.latexconv.internal;
 
+import java.util.function.UnaryOperator;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import org.jabref.latexconv.ConversionOptions;
 
 import org.jspecify.annotations.Nullable;
@@ -10,6 +14,8 @@ import uk.ac.ed.ph.snuggletex.definitions.ComputedStyle;
 /// [ConversionOptions.MathMode#PASSTHROUGH] math spans stay verbatim and unescaped so a
 /// downstream math renderer can pick them up.
 public final class HtmlEmitter extends TokenWalker {
+
+    private static final Pattern HTML_PART_PATTERN = Pattern.compile("<[^>]*>|&(?:amp|lt|gt);|[^<&]+|[<&]");
 
     public HtmlEmitter(ConversionOptions options) {
         super(options);
@@ -63,8 +69,50 @@ public final class HtmlEmitter extends TokenWalker {
     }
 
     @Override
+    protected void appendSmallCaps(StringBuilder out, String renderedContent) {
+        out.append("<span style=\"font-variant: small-caps\">").append(renderedContent).append("</span>");
+    }
+
+    @Override
     protected void appendMathPassthrough(StringBuilder out, String source) {
         out.append(source);
+    }
+
+    @Override
+    protected String applyCombining(String base, String combining) {
+        return transformText(base, text -> super.applyCombining(text, combining), true);
+    }
+
+    @Override
+    protected void appendMappedStyle(StringBuilder out, String text, String styleCommandName) {
+        out.append(transformText(text, content -> mapThroughStyle(content, styleCommandName), false));
+    }
+
+    /// Nested walks already contain generated tags and escaped text. Transform only their text,
+    /// otherwise an accent or mathematical alphabet would modify the tag names themselves.
+    private String transformText(String fragment, UnaryOperator<String> transform, boolean firstOnly) {
+        StringBuilder result = new StringBuilder();
+        Matcher parts = HTML_PART_PATTERN.matcher(fragment);
+        boolean transformed = false;
+        while (parts.find()) {
+            String part = parts.group();
+            if (part.charAt(0) == '<' || (firstOnly && transformed)) {
+                result.append(part);
+                continue;
+            }
+            String text = switch (part) {
+                case "&amp;" -> "&";
+                case "&lt;" -> "<";
+                case "&gt;" -> ">";
+                default -> part;
+            };
+            appendPlain(result, transform.apply(text));
+            transformed = true;
+        }
+        if (firstOnly && !transformed) {
+            appendPlain(result, transform.apply(""));
+        }
+        return result.toString();
     }
 
     @Override

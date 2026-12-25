@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Preserve small caps in HTML, including accented text and nested groups.
+
+### Fixed
+
+- Preserve unknown commands without duplicating arguments or whitespace, and consume their arguments when the drop policy is selected.
+- Escape unparseable input returned by HTML conversion while preserving Unicode fallback and successful math passthrough behavior.
+
 ## [0.1.0] - 2026-07-14
 
 ### Added

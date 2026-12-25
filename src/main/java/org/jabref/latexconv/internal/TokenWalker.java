@@ -1,5 +1,7 @@
 package org.jabref.latexconv.internal;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,7 +31,7 @@ import uk.ac.ed.ph.snuggletex.tokens.TokenType;
 /// Recoverable parse errors are handled inline: unknown commands (TTEC00) are reproduced from the
 /// source per [ConversionOptions.UnknownCommandPolicy], and stray `_`/`^` in text mode (TTEM03)
 /// render as `_(...)`/`^(...)`. Any other parse error aborts via [UnsupportedLatexException],
-/// which the public API translates into returning the normalized input.
+/// which the public API translates into returning the normalized input (escaped for HTML).
 public abstract class TokenWalker {
 
     /// Math-mode accent commands expressed as the table's short accent spellings.
@@ -47,6 +49,9 @@ public abstract class TokenWalker {
     private static final Map<String, Map<Integer, Integer>> STYLE_MAP_CACHE = new ConcurrentHashMap<>();
 
     protected final ConversionOptions options;
+
+    // Arguments can live in later paragraphs, and scripts need not be walked in source order.
+    private final List<FrozenSlice> consumedSources = new ArrayList<>();
 
     protected TokenWalker(ConversionOptions options) {
         this.options = options;
@@ -71,6 +76,11 @@ public abstract class TokenWalker {
     /// `\mkbibemph{..}` content, already rendered.
     protected abstract void appendEmphasized(StringBuilder out, String renderedContent);
 
+    /// Small caps preserve their letter case in plain text; HTML can retain the formatting scope.
+    protected void appendSmallCaps(StringBuilder out, String renderedContent) {
+        out.append(renderedContent);
+    }
+
     /// A math span emitted verbatim under [ConversionOptions.MathMode#PASSTHROUGH], delimiters
     /// included.
     protected abstract void appendMathPassthrough(StringBuilder out, String source);
@@ -87,6 +97,7 @@ public abstract class TokenWalker {
                 throw new UnsupportedLatexException("Unrecoverable parse error " + error.getErrorCode());
             }
         }
+        consumedSources.clear();
         return walk(session.getParsedTokens());
     }
 
@@ -96,6 +107,10 @@ public abstract class TokenWalker {
         FlowToken previous = null;
         while (i < tokens.size()) {
             FlowToken current = tokens.get(i);
+            if (isConsumed(current.getSlice())) {
+                i++;
+                continue;
+            }
             // Math mode has no whitespace tokens, so source spacing (`(R) = 2`, `\ge 2`) would
             // silently vanish; restore a single space wherever the source had one
             if (previous != null
@@ -110,7 +125,7 @@ public abstract class TokenWalker {
         return out.toString();
     }
 
-    private static boolean hasWhitespaceGap(FlowToken previous, FlowToken current) {
+    private boolean hasWhitespaceGap(FlowToken previous, FlowToken current) {
         FrozenSlice previousSlice = previous.getSlice();
         int gapStart = previousSlice.getEndIndex();
         int gapEnd = current.getSlice().getStartIndex();
@@ -119,10 +134,11 @@ public abstract class TokenWalker {
             // (`\ge 2` tokenizes as `\ge ` + `2`), so the slice's last character counts as gap
             gapStart = Math.max(previousSlice.getStartIndex(), gapStart - 1);
         }
+
         if (gapStart >= gapEnd) {
             return false;
         }
-        CharSequence gap = previousSlice.getDocument().extract(gapStart, gapEnd);
+        String gap = unconsumedSource(previousSlice.getDocument().freezeSlice(gapStart, gapEnd));
         return gap.chars().anyMatch(Character::isWhitespace);
     }
 
@@ -130,6 +146,9 @@ public abstract class TokenWalker {
     /// operand) and returns the index of the next unconsumed token.
     private int emitToken(List<FlowToken> tokens, int index, StringBuilder out) {
         FlowToken token = tokens.get(index);
+        if (isConsumed(token.getSlice())) {
+            return index + 1;
+        }
         return switch (token.getType()) {
             case ERROR -> emitError(tokens, index, out);
             case COMMAND -> emitCommand(tokens, index, out);
@@ -144,7 +163,7 @@ public abstract class TokenWalker {
             case TEXT_MODE_TEXT -> {
                 // Plain ~ is LaTeX's non-breaking space; the tokenizer leaves it inside text
                 // runs, as it does the -- and --- dash ligatures
-                String text = token.getSlice().extract().toString()
+                String text = unconsumedSource(token)
                                    .replace('~', '\u00A0')
                                    .replace("---", "\u2014")
                                    .replace("--", "\u2013");
@@ -152,7 +171,7 @@ public abstract class TokenWalker {
                 yield index + 1;
             }
             case VERBATIM_MODE_TEXT -> {
-                appendText(out, token.getSlice().extract().toString(), token.getComputedStyle());
+                appendText(out, unconsumedSource(token), token.getComputedStyle());
                 yield index + 1;
             }
             case MATH_CHARACTER -> {
@@ -166,6 +185,42 @@ public abstract class TokenWalker {
         };
     }
 
+    private boolean isConsumed(FrozenSlice slice) {
+        return isConsumed(slice.getStartIndex(), slice.getEndIndex());
+    }
+
+    private boolean isConsumed(int start, int end) {
+        return consumedSources.stream().anyMatch(range -> range.getStartIndex() <= start && end <= range.getEndIndex());
+    }
+
+    private void consumeSource(FrozenSlice slice, int end) {
+        consumedSources.add(slice.getDocument().freezeSlice(slice.getStartIndex(), end));
+        consumedSources.sort(Comparator.comparingInt(FrozenSlice::getStartIndex));
+    }
+
+    private String unconsumedSource(FlowToken token) {
+        return unconsumedSource(token.getSlice());
+    }
+
+    private String unconsumedSource(FrozenSlice slice) {
+        int start = slice.getStartIndex();
+        int end = slice.getEndIndex();
+        StringBuilder source = new StringBuilder();
+        for (FrozenSlice range : consumedSources) {
+            if (range.getEndIndex() <= start) {
+                continue;
+            }
+            if (range.getStartIndex() >= end) {
+                break;
+            }
+            if (start < range.getStartIndex()) {
+                source.append(slice.getDocument().extract(start, range.getStartIndex()));
+            }
+            start = Math.min(end, range.getEndIndex());
+        }
+        return source.append(slice.getDocument().extract(start, end)).toString();
+    }
+
     private int emitCommand(List<FlowToken> tokens, int index, StringBuilder out) {
         CommandToken command = (CommandToken) tokens.get(index);
         String name = command.getCommand().getTeXName();
@@ -176,14 +231,18 @@ public abstract class TokenWalker {
                 // error token splits the input into several paragraphs); restore it from the
                 // source slice so words don't fuse across the split
                 CharSequence source = command.getSlice().extract();
-                if (!source.isEmpty() && Character.isWhitespace(source.charAt(source.length() - 1))) {
+                List<FlowToken> contents = command.getArguments()[0].getContents();
+                if (!source.isEmpty()
+                        && Character.isWhitespace(source.charAt(source.length() - 1))
+                        && (contents.isEmpty() || contents.getLast().getSlice().getEndIndex() < command.getSlice().getEndIndex())
+                        && !isConsumed(command.getSlice().getEndIndex() - 1, command.getSlice().getEndIndex())) {
                     appendPlain(out, " ");
                 }
             }
             case "<msupormover>", "<msubormunder>" -> {
                 boolean superscript = "<msupormover>".equals(name);
                 if (scriptsAsSource()) {
-                    appendPlain(out, command.getSlice().extract().toString());
+                    appendPlain(out, unconsumedSource(command));
                     return index + 1;
                 }
                 out.append(walkArgument(command, 0));
@@ -192,7 +251,7 @@ public abstract class TokenWalker {
             case "<msubsupormunderover>" -> {
                 // A base carrying both scripts (x_{a}^{b}): arguments are base, sub, sup
                 if (scriptsAsSource()) {
-                    appendPlain(out, command.getSlice().extract().toString());
+                    appendPlain(out, unconsumedSource(command));
                     return index + 1;
                 }
                 out.append(walkArgument(command, 0));
@@ -250,7 +309,7 @@ public abstract class TokenWalker {
             return index + 1;
         }
         if (!styleMap(name).isEmpty()) {
-            appendPlain(out, mapThroughStyle(walkArgument(command, 0), name));
+            appendMappedStyle(out, walkArgument(command, 0), name);
             return index + 1;
         }
         if (name.length() == 1 && !Character.isLetter(name.charAt(0))) {
@@ -272,6 +331,11 @@ public abstract class TokenWalker {
         if (("math".equals(name) || "displaymath".equals(name))
                 && options.mathMode() == ConversionOptions.MathMode.PASSTHROUGH) {
             appendMathPassthrough(out, environment.getSlice().extract().toString());
+            return;
+        }
+        ComputedStyle style = environment.getComputedStyle();
+        if ("<style>".equals(name) && style != null && style.getFontFamily() == ComputedStyle.FontFamily.SC) {
+            appendSmallCaps(out, walk(environment.getContent().getContents()));
             return;
         }
         if ("<mfenced>".equals(name)) {
@@ -353,8 +417,8 @@ public abstract class TokenWalker {
             return index + 1;
         }
 
-        // TTEC00, unknown command: its brace groups are detached in the token stream (content
-        // tokens follow as siblings, braces gone), so reproduce the exact source span
+        // TTEC00, unknown command: its brace groups are detached, sometimes inside a later
+        // paragraph. Consume their source span across nested walks, not just sibling tokens.
         int end = slice.getEndIndex();
         while (end < document.length() && document.charAt(end) == '{') {
             int close = findBalancedClose(document, end);
@@ -366,30 +430,27 @@ public abstract class TokenWalker {
         switch (options.unknownCommandPolicy()) {
             case KEEP_COMMAND -> {
                 appendPlain(out, document.extract(slice.getStartIndex(), end).toString());
-                return skipTokensBefore(tokens, index + 1, end);
+                consumeSource(slice, end);
+                return index + 1;
             }
             case UNWRAP -> {
                 return index + 1;
             }
             case DROP -> {
-                return skipTokensBefore(tokens, index + 1, end);
+                consumeSource(slice, end);
+                return index + 1;
             }
         }
         return index + 1;
-    }
-
-    private static int skipTokensBefore(List<FlowToken> tokens, int index, int documentEnd) {
-        while (index < tokens.size() && tokens.get(index).getSlice().getEndIndex() <= documentEnd) {
-            index++;
-        }
-        return index;
     }
 
     private static int findBalancedClose(WorkingDocument document, int openIndex) {
         int depth = 0;
         for (int i = openIndex; i < document.length(); i++) {
             int c = document.charAt(i);
-            if (c == '{') {
+            if (c == '\\') {
+                i++;
+            } else if (c == '{') {
                 depth++;
             } else if (c == '}' && --depth == 0) {
                 return i;
@@ -400,12 +461,16 @@ public abstract class TokenWalker {
 
     /// Inserts the combining mark after the base's first codepoint: the accent belongs to the
     /// first letter even when the tokenizer hands over a longer run (`\'nski` -> `ński`).
-    private static String applyCombining(String base, String combining) {
+    protected String applyCombining(String base, String combining) {
         if (base.isEmpty()) {
             return combining;
         }
         int firstEnd = base.offsetByCodePoints(0, 1);
         return base.substring(0, firstEnd) + combining + base.substring(firstEnd);
+    }
+
+    protected void appendMappedStyle(StringBuilder out, String text, String styleCommandName) {
+        appendPlain(out, mapThroughStyle(text, styleCommandName));
     }
 
     protected static String mapThroughStyle(String text, String styleCommandName) {
