@@ -7,6 +7,7 @@ import uk.ac.ed.ph.snuggletex.SnuggleEngine;
 import uk.ac.ed.ph.snuggletex.SnugglePackage;
 import uk.ac.ed.ph.snuggletex.SnuggleSession;
 import uk.ac.ed.ph.snuggletex.definitions.LaTeXMode;
+import uk.ac.ed.ph.snuggletex.semantics.StyleDeclarationInterpretation;
 
 import static uk.ac.ed.ph.snuggletex.definitions.Globals.ALL_MODES;
 import static uk.ac.ed.ph.snuggletex.definitions.Globals.MATH_MODE_ONLY;
@@ -45,6 +46,7 @@ public final class SnuggleSupport {
         // TreeMap for deterministic registration order
         Map<String, Integer> arities = new TreeMap<>(ConversionTable.commandArities());
         EXTRA_COMMANDS.forEach(arities::putIfAbsent);
+        snugglePackage.addSimpleCommand("scshape", ALL_MODES, StyleDeclarationInterpretation.SC, null, null);
         // amsmath's text-in-math commands: the argument is regular text (LR mode), so spaces
         // survive tokenization instead of being swallowed by math mode
         snugglePackage.addComplexCommandOneArg("text", false, MATH_MODE_ONLY, LaTeXMode.LR, null, null);
