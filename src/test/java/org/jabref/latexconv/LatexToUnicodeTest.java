@@ -236,4 +236,9 @@ class LatexToUnicodeTest {
     void percentIsLiteral(String expected, String input) {
         assertEquals(expected, LatexConv.toUnicode(input));
     }
+
+    @Test
+    void mathAlphabetsInMathModeMapToStyledLetters() {
+        assertEquals("𝐀𝑡", LatexConv.toUnicode("$\\mathbf{A}\\mathit{t}$"));
+    }
 }

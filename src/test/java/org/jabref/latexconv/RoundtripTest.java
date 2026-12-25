@@ -22,6 +22,11 @@ class RoundtripTest {
             // normalization inherent to the \i convention; ı̄ itself is roundtrip-stable
             "Puṇya-pattana-vidyā-pı̄ṭhādhi-kṛtaiḥ prā-kaśyaṃ nı̄taḥ",
             "naïve façade",
+            // every letter with dot below that Unicode precomposes
+            "ḅḍḥḳḷḹṃṇṛṝṣṩṭṿẉẓạậặẹệịọộợụựỵ",
+            "ḄḌḤḲḶḸṂṆṚṜṢṨṬṾẈẒẠẬẶẸỆỊỌỘỢỤỰỴ",
+            // outside the Basic Multilingual Plane
+            "𝑡𝑒𝑥𝑡 𝐀𝔸 ΣΔ",
             "ı ı̄",
             "4ᵗʰ BPELˡⁱᵍʰᵗ xᵢ"
     })

@@ -26,6 +26,14 @@ class UnicodeToLatexTest {
                 Arguments.of("{\\i} {\\={\\i}}", "ı ī"),
                 // decomposed input normalizes to the same encoding as precomposed ī
                 Arguments.of("{\\={\\i}}{\\={\\i}}", "īī"),
+                // precomposed letters without a table row go through their decomposition
+                Arguments.of("{\\d{a}}{\\d{S}}", "ạṢ"),
+                Arguments.of("{\\={\\d{l}}}", "ḹ"),
+                Arguments.of("{\\c{h}}", "ḩ"),
+                // the dot of i stays under an accent below, and goes under one above
+                Arguments.of("{\\d{i}}{\\={\\i}}", "ịī"),
+                // adjacent math characters share one span; "$$" would open display math
+                Arguments.of("$\\Sigma\\Delta$-modulator", "ΣΔ-modulator"),
                 Arguments.of("Pu{\\d{n}}ya-pattana-vidy{\\={a}}-p{\\={\\i}}{\\d{t}}h{\\={a}}dhi-k{\\d{r}}tai{\\d{h}} pr{\\={a}}-ka{\\'{s}}ya{\\d{m}} n{\\={\\i}}ta{\\d{h}}",
                         "Puṇya-pattana-vidyā-pīṭhādhi-kṛtaiḥ prā-kaśyaṃ nītaḥ")
         );

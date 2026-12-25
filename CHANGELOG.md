@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Unicode to LaTeX conversion now encodes every precomposed accented letter, not only those listed in the conversion table: `ạ` becomes `{\d{a}}` and `ḹ` becomes `{\={\d{l}}}`.
+- Adjacent math characters are encoded into one math span (`ΣΔ` becomes `$\Sigma\Delta$`) instead of `$\Sigma$$\Delta$`, which did not convert back.
+- `\mathbf`, `\mathit` and `\mathtt` inside math mode are converted to the styled Unicode letters, so `𝐀` and `𝑡` survive a roundtrip.
 - Preserve unknown commands without duplicating arguments or whitespace, and consume their arguments when the drop policy is selected.
 - Escape unparseable input returned by HTML conversion while preserving Unicode fallback and successful math passthrough behavior.
 

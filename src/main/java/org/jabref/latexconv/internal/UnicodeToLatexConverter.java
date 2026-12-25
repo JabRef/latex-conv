@@ -2,6 +2,7 @@ package org.jabref.latexconv.internal;
 
 import java.text.Normalizer;
 import java.util.Optional;
+import java.util.Set;
 
 /// Encodes Unicode plain text as LaTeX, the reverse of [UnicodeEmitter], from the same
 /// conversion table.
@@ -13,6 +14,8 @@ import java.util.Optional;
 /// (JabRef issue #3644).
 public final class UnicodeToLatexConverter {
 
+    private static final Set<String> ACCENTS_BELOW = Set.of("\\d", "\\b", "\\c", "\\k");
+
     private UnicodeToLatexConverter() {
     }
 
@@ -20,8 +23,11 @@ public final class UnicodeToLatexConverter {
         int[] codePoints = Normalizer.normalize(text, Normalizer.Form.NFC).codePoints().toArray();
         StringBuilder out = new StringBuilder();
         int i = 0;
+        boolean previousWasMath = false;
         while (i < codePoints.length) {
             int cp = codePoints[i];
+            boolean afterMath = previousWasMath;
+            previousWasMath = false;
 
             if (ConversionTable.baseForSuperscript(cp).isPresent()) {
                 i = emitScriptRun(codePoints, i, out, true);
@@ -49,7 +55,28 @@ public final class UnicodeToLatexConverter {
 
             Optional<String> latex = ConversionTable.latexForCodePoint(cp);
             if (latex.isPresent()) {
-                out.append(wrap(latex.get(), cp));
+                String wrapped = wrap(latex.get(), cp);
+                boolean math = wrapped.startsWith("$");
+                if (math && afterMath) {
+                    // Join with the preceding span: "$a$$b$" would read as display math
+                    out.setLength(out.length() - 1);
+                    out.append(wrapped, 1, wrapped.length());
+                } else {
+                    out.append(wrapped);
+                }
+                previousWasMath = math;
+                i++;
+                continue;
+            }
+
+            // Precomposed letters without a table row (ạ, ḹ, ậ) encode through their
+            // canonical decomposition, so the table need not list every base/accent pair
+            int[] decomposed = Normalizer.normalize(Character.toString(cp), Normalizer.Form.NFD).codePoints().toArray();
+            int decomposedMarks = decomposed.length - 1;
+            if (decomposedMarks > 0
+                    && !ConversionTable.encodeNeedsMathMode(decomposed[0])
+                    && countMappedMarks(decomposed, 1) == decomposedMarks) {
+                out.append(accentForm(decomposed, 0, decomposedMarks));
             } else {
                 // No mapping: keep the character (bib files are UTF-8-capable; dropping loses data)
                 out.appendCodePoint(cp);
@@ -92,7 +119,12 @@ public final class UnicodeToLatexConverter {
     private static String accentForm(int[] codePoints, int baseIndex, int marks) {
         int base = codePoints[baseIndex];
         // Accents over i/j use the dotless variants in LaTeX
-        String form = switch (base) {
+        // ... unless every accent sits below the letter (ị), where the dot stays
+        boolean accentAbove = false;
+        for (int m = 0; m < marks; m++) {
+            accentAbove |= !ACCENTS_BELOW.contains(ConversionTable.accentForCombining(codePoints[baseIndex + 1 + m]).orElseThrow());
+        }
+        String form = switch (accentAbove ? base : 0) {
             case 'i' -> "\\i";
             case 'j' -> "\\j";
             default -> {
