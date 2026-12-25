@@ -11,7 +11,7 @@ Bibliographic fields (titles, author names, abstracts) are commonly stored as La
 | LaTeX → HTML | `LatexConv.toHtml(latex)` | `\emph{a}` → `<em>a</em>`, `x\textsubscript{i}` → `x<sub>i</sub>` |
 | Unicode → LaTeX | `LatexConv.toLatex(text)` | `Montaña` → `Monta{\~{n}}a`-style, `π` → `$\pi$`, `4ᵗʰ` → `4\textsuperscript{th}` |
 
-All conversions are total: they never throw and never return `null`. Input that cannot be parsed comes back NFC-normalized instead.
+All conversions are total: they never throw and never return `null`. Input that cannot be parsed comes back NFC-normalized instead. HTML conversion also escapes `&`, `<`, and `>` in that fallback, so unparseable input is displayed as text rather than interpreted as markup.
 
 ## Usage
 
@@ -33,6 +33,8 @@ ConversionOptions options = ConversionOptions.defaults()
 LatexConv.toUnicode("BPEL\\textsuperscript{light}", options);  // "BPEL\\textsuperscript{light}"
 ```
 
+For HTML output, `MathMode.PASSTHROUGH` deliberately leaves successfully parsed math spans unescaped for a downstream math renderer. If conversion fails, the entire original input is returned as escaped plain text, including math spans.
+
 ### Rendering in html-to-node
 
 The HTML output is a fragment that [html-to-node](https://github.com/JabRef/html-to-node) renders directly — `<sub>`/`<sup>` get proper baseline shifts, no changes needed there:
@@ -44,6 +46,8 @@ Region node = HtmlToNode.render(LatexConv.toHtml("Proceedings 5\\textsuperscript
 ## What's supported
 
 Parsing is done with [SnuggleTeX](https://github.com/davemckain/snuggletex); character data lives in a single bundled table (`conversion-table.tsv`, ~2000 rows) merged from Biber, tomtung/latex2unicode, and JabRef's conversion maps. Covered: accents and diacritics (both `\"{a}` and combining forms, `\d`/`\k`/dotless `\i`), Latin and Greek letters (`\L`, `\ss`, `\alpha`…), math symbols (SnuggleTeX's math table plus the conversion table), math alphabets (`\mathbb{A}` → 𝔸, `\textit{text}` → 𝑡𝑒𝑥𝑡 in Unicode output), super-/subscripts (text commands and math `^`/`_`, nested), biblatex commands (`\enquote`, `\mkbibquote`, `\mkbibemph`), and escaped specials (`\$`, `\&`, `\%`). Unknown commands are preserved exactly as written (configurable).
+
+HTML output preserves small caps (`\textsc{...}`, `{\sc ...}`, and `{\scshape ...}`) as `<span style="font-variant: small-caps">...</span>`, including accents and nested small-caps content. Unicode output retains the original letter case without introducing small-cap glyph substitutions.
 
 The category/flag format of the table is documented in its header comment. To regenerate it from the pinned upstream sources:
 
